@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diskusjonsspill – Service og kommunikasjon</title>
+<style>
+  :root {
+    --teal: #0E7C8A;
+    --teal-dark: #0A5C66;
+    --teal-light: #E6F0F2;
+    --teal-tint: #F2F8F9;
+    --amber: #E8920C;
+    --amber-light: #FCEFD6;
+    --uk-blue: #2B6CB0;
+    --uk-tint: #EBF2FB;
+    --ink: #1F2A2E;
+    --muted: #5C6E73;
+    --line: #D8E3E5;
+    --paper: #FFFFFF;
+    --bg: #F7FAFA;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: 14px clamp(16px, 4vw, 40px);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .header-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-mark {
+    width: 38px; height: 38px;
+    border-radius: 11px;
+    background: var(--teal);
+    color: #fff;
+    display: grid; place-items: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    line-height: 1.15;
+  }
+  .brand p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  .toggles {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--teal-tint);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 7px 13px 7px 11px;
+    cursor: pointer;
+    user-select: none;
+    transition: background .15s, border-color .15s;
+  }
+  .toggle:hover { border-color: var(--teal); }
+  .toggle .switch {
+    width: 34px; height: 19px;
+    border-radius: 999px;
+    background: #C3D0D3;
+    position: relative;
+    transition: background .18s;
+    flex-shrink: 0;
+  }
+  .toggle .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .18s;
+    box-shadow: 0 1px 2px rgba(0,0,0,.2);
+  }
+  .toggle.on[data-kind="uk"] .switch { background: var(--uk-blue); }
+  .toggle.on[data-kind="support"] .switch { background: var(--amber); }
+  .toggle.on .switch::after { transform: translateX(15px); }
+  .toggle .flag { font-size: 15px; }
+
+  /* ---------- Progress strip ---------- */
+  .progress-wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 12px clamp(16px, 4vw, 40px) 0;
+    width: 100%;
+  }
+  .progress-track {
+    display: flex;
+    gap: 5px;
+  }
+  .pip {
+    flex: 1;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--line);
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .pip:hover { background: #B7C9CC; }
+  .pip.active { background: var(--teal); }
+  .pip.seen { background: #9CC4CA; }
+
+  /* ---------- Deck ---------- */
+  .stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    flex: 1;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .track::-webkit-scrollbar { display: none; }
+
+  .slide {
+    min-width: 100%;
+    scroll-snap-align: center;
+    display: flex;
+    justify-content: center;
+    padding: 26px clamp(16px, 4vw, 40px) 30px;
+  }
+
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    max-width: 760px;
+    width: 100%;
+    overflow: hidden;
+    box-shadow: 0 10px 30px -18px rgba(14,124,138,.35);
+    align-self: flex-start;
+  }
+  .card-top {
+    background: linear-gradient(135deg, var(--teal) 0%, var(--teal-dark) 100%);
+    color: #fff;
+    padding: 20px 26px 22px;
+  }
+  .q-num {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    opacity: .85;
+  }
+  .q-en {
+    font-size: 14px;
+    font-weight: 500;
+    opacity: .92;
+    margin-top: 9px;
+  }
+  .q-no {
+    font-size: clamp(20px, 3.4vw, 27px);
+    font-weight: 700;
+    line-height: 1.22;
+    margin-top: 3px;
+    letter-spacing: -0.3px;
+  }
+  .q-uk {
+    font-size: 14.5px;
+    color: #D7EEF1;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,.22);
+    display: none;
+  }
+  body.show-uk .q-uk { display: block; }
+
+  /* Inline Ukrainian within headings/labels */
+  .hd-uk { display: none; }
+  body.show-uk .hd-uk { display: inline; }
+
+  .card-body { padding: 20px 26px 24px; }
+
+  .options { display: flex; flex-direction: column; gap: 9px; }
+  .option {
+    display: flex;
+    gap: 13px;
+    align-items: flex-start;
+    border: 1.5px solid var(--line);
+    border-radius: 13px;
+    padding: 13px 15px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, transform .08s;
+    background: var(--paper);
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    width: 100%;
+  }
+  .option:hover { border-color: var(--teal); background: var(--teal-tint); }
+  .option:active { transform: scale(.995); }
+  .option.picked {
+    border-color: var(--teal);
+    background: var(--teal-light);
+    box-shadow: inset 0 0 0 1px var(--teal);
+  }
+  .opt-letter {
+    width: 27px; height: 27px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: var(--teal-light);
+    color: var(--teal-dark);
+    font-weight: 800;
+    font-size: 14px;
+    display: grid; place-items: center;
+  }
+  .option.picked .opt-letter { background: var(--teal); color: #fff; }
+  .opt-text { padding-top: 2px; }
+  .opt-no { font-size: 15.5px; font-weight: 600; line-height: 1.3; }
+  .opt-uk {
+    font-size: 13px;
+    color: var(--uk-blue);
+    margin-top: 3px;
+    display: none;
+  }
+  body.show-uk .opt-uk { display: block; }
+
+  /* ---------- Follow-up ---------- */
+  .followup {
+    margin-top: 20px;
+    background: var(--teal-tint);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 15px 17px;
+  }
+  .followup h3 {
+    font-size: 12.5px;
+    letter-spacing: .7px;
+    text-transform: uppercase;
+    color: var(--teal-dark);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .followup ul { list-style: none; display: flex; flex-direction: column; gap: 9px; }
+  .followup li {
+    font-size: 14.5px;
+    line-height: 1.35;
+    padding-left: 18px;
+    position: relative;
+  }
+  .followup li::before {
+    content: "→";
+    position: absolute; left: 0; top: 0;
+    color: var(--teal);
+    font-weight: 700;
+  }
+  .followup li .uk {
+    display: none;
+    font-size: 12.5px;
+    color: var(--uk-blue);
+    margin-top: 1px;
+  }
+  body.show-uk .followup li .uk { display: block; }
+
+  /* ---------- Useful sentence ---------- */
+  .sentence {
+    margin-top: 16px;
+    border-left: 4px solid var(--amber);
+    background: var(--amber-light);
+    border-radius: 0 12px 12px 0;
+    padding: 12px 16px;
+  }
+  .sentence .label {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: #9A5E04;
+    margin-bottom: 4px;
+  }
+  .sentence .frame { font-size: 16px; font-weight: 600; line-height: 1.4; }
+  .sentence .frame-uk {
+    display: none;
+    font-size: 13px;
+    color: #9A5E04;
+    margin-top: 4px;
+  }
+  body.show-uk .sentence .frame-uk { display: block; }
+
+  /* ---------- Support box (A1-A2) ---------- */
+  .support {
+    margin-top: 16px;
+    border: 1.5px dashed var(--amber);
+    border-radius: 14px;
+    padding: 15px 17px;
+    background: #fff;
+    display: none;
+  }
+  body.show-support .support { display: block; }
+  .support h3 {
+    font-size: 12.5px;
+    letter-spacing: .7px;
+    text-transform: uppercase;
+    color: #9A5E04;
+    margin-bottom: 11px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .support .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .chip {
+    background: var(--amber-light);
+    border: 1px solid #F0D49A;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #7A4A03;
+  }
+  .support .help-line {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 11px;
+    line-height: 1.4;
+  }
+  body.show-uk .support .help-uk { color: var(--uk-blue); display: block; margin-top: 3px; }
+  .support .help-uk { display: none; }
+
+  /* ---------- Nav ---------- */
+  .nav {
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    padding: 12px clamp(16px, 4vw, 40px);
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+  }
+  .nav-inner {
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .nav-btn {
+    border: 1.5px solid var(--line);
+    background: var(--paper);
+    border-radius: 11px;
+    padding: 11px 20px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: border-color .15s, background .15s, opacity .15s;
+  }
+  .nav-btn:hover:not(:disabled) { border-color: var(--teal); background: var(--teal-tint); }
+  .nav-btn.primary {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #fff;
+  }
+  .nav-btn.primary:hover:not(:disabled) { background: var(--teal-dark); }
+  .nav-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .counter {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .counter b { color: var(--teal); font-size: 17px; }
+
+  /* ---------- Debate / phrases / spicy ---------- */
+  .info-grid { display: flex; flex-direction: column; gap: 14px; }
+  .info-block {
+    border: 1.5px solid var(--line);
+    border-radius: 13px;
+    padding: 15px 17px;
+  }
+  .info-block.steps { background: var(--teal-tint); }
+  .info-block h4 {
+    font-size: 13px;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    color: var(--teal-dark);
+    margin-bottom: 10px;
+  }
+  .info-block ol { padding-left: 20px; display: flex; flex-direction: column; gap: 7px; font-size: 15px; line-height: 1.35; }
+  .info-block ol b { color: var(--teal-dark); }
+
+  table.phrases {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  table.phrases th {
+    background: var(--teal-light);
+    color: var(--teal-dark);
+    text-align: left;
+    padding: 9px 12px;
+    font-size: 12px;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+  table.phrases td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  table.phrases td:first-child { font-weight: 600; }
+  table.phrases td:last-child { color: var(--muted); }
+
+  .spicy-list { display: flex; flex-direction: column; gap: 9px; }
+  .spicy-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: var(--amber-light);
+    border-radius: 11px;
+    padding: 12px 15px;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .spicy-item .n {
+    width: 24px; height: 24px;
+    flex-shrink: 0;
+    background: var(--amber);
+    color: #fff;
+    border-radius: 7px;
+    display: grid; place-items: center;
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  /* Choose-a-corner mini debate visual */
+  .corners {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .corner {
+    border: 1.5px solid var(--line);
+    border-radius: 11px;
+    padding: 14px 8px;
+    text-align: center;
+    font-weight: 800;
+    font-size: 20px;
+    color: var(--teal-dark);
+    background: var(--teal-tint);
+  }
+
+  @media (max-width: 560px) {
+    .brand p { display: none; }
+    .toggle { font-size: 12px; padding: 6px 10px; }
+    .corners { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body class="show-uk">
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">💬</div>
+      <div>
+        <h1>Diskusjonsspill</h1>
+        <p>Service og kommunikasjon · A2</p>
+      </div>
+    </div>
+    <div class="toggles">
+      <button class="toggle on" data-kind="uk" id="ukToggle" aria-pressed="true">
+        <span class="flag">🇺🇦</span>
+        <span>Підказки укр</span>
+        <span class="switch"></span>
+      </button>
+      <button class="toggle" data-kind="support" id="supportToggle" aria-pressed="false">
+        <span>🟡</span>
+        <span>Hjelp A1–A2</span>
+        <span class="switch"></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-track" id="progress"></div>
+</div>
+
+<main class="stage">
+  <div class="track" id="track"></div>
+</main>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <button class="nav-btn" id="prevBtn">← Forrige</button>
+    <div class="counter"><b id="curNum">1</b> / <span id="totNum">1</span></div>
+    <button class="nav-btn primary" id="nextBtn">Neste →</button>
+  </div>
+</nav>
+
+<script>
+const questions = [
+  {
+    en: "What is most important in service?",
+    no: "Hva er viktigst i god service?",
+    uk: "Що найважливіше в хорошому сервісі?",
+    options: [
+      ["A", "Å smile og være hyggelig", "Усміхатися та бути привітним"],
+      ["B", "Å finne en løsning raskt", "Швидко знайти рішення"],
+      ["C", "Å lytte godt til gjesten", "Уважно слухати гостя"],
+      ["D", "Å følge reglene", "Дотримуватися правил"]
+    ],
+    followup: [
+      ["Hvorfor mener du det?", "Чому ти так вважаєш?"],
+      ["Er det alltid sånn?", "Це завжди так?"],
+      ["Kan god service være forskjellig i hotell og restaurant?", "Чи може сервіс бути різним у готелі та ресторані?"]
+    ],
+    frame: "Jeg mener at ____ er viktigst, fordi ____.",
+    frameUk: "Я вважаю, що ____ найважливіше, тому що ____.",
+    support: ["smil 😊", "løsning", "lytte", "regler", "viktig", "fordi"]
+  },
+  {
+    en: "Should the guest always be right?",
+    no: "Er gjesten alltid rett?",
+    uk: "Чи завжди гість має рацію?",
+    options: [
+      ["A", "Ja, gjesten betaler og skal være fornøyd.", "Так, гість платить і має бути задоволений."],
+      ["B", "Nei, ansatte må også følge regler.", "Ні, працівники теж мусять дотримуватися правил."],
+      ["C", "Det kommer an på situasjonen.", "Залежить від ситуації."]
+    ],
+    followup: [
+      ["Når kan gjesten ha rett?", "Коли гість може мати рацію?"],
+      ["Når kan gjesten ta feil?", "Коли гість може помилятися?"],
+      ["Hva kan vi si hvis gjesten tar feil?", "Що ми можемо сказати, якщо гість помиляється?"]
+    ],
+    frame: "Jeg er enig / uenig fordi ____.",
+    frameUk: "Я згоден / не згоден, тому що ____.",
+    support: ["enig", "uenig", "betaler", "regler", "situasjon", "fordi"]
+  },
+  {
+    en: "What should you do first when a guest is angry?",
+    no: "Hva bør du gjøre først når en gjest er sint?",
+    uk: "Що варто зробити першим, коли гість сердитий?",
+    options: [
+      ["A", "Beklage med en gang", "Одразу вибачитися"],
+      ["B", "Lytte først", "Спочатку вислухати"],
+      ["C", "Forklare reglene", "Пояснити правила"],
+      ["D", "Hente en leder", "Покликати керівника"]
+    ],
+    followup: [
+      ["Hvorfor er dette viktig?", "Чому це важливо?"],
+      ["Hva kan gjøre situasjonen verre?", "Що може погіршити ситуацію?"],
+      ["Når bør vi hente en leder?", "Коли варто кликати керівника?"]
+    ],
+    frame: "Først bør man ____. Etterpå kan man ____.",
+    frameUk: "Спочатку треба ____. Потім можна ____.",
+    support: ["først", "etterpå", "lytte", "beklage", "rolig", "leder"]
+  },
+  {
+    en: "Is it okay to say \u201cI don\u2019t know\u201d?",
+    no: "Er det greit å si \u201cjeg vet ikke\u201d til en gjest?",
+    uk: "Чи нормально сказати гостю «я не знаю»?",
+    options: [
+      ["A", "Ja, hvis det er sant.", "Так, якщо це правда."],
+      ["B", "Nei, det høres uprofesjonelt ut.", "Ні, це звучить непрофесійно."],
+      ["C", "Ja, men man må også si: \u201cJeg skal sjekke det.\u201d", "Так, але треба також сказати: «Я перевірю це.»"]
+    ],
+    followup: [
+      ["Hva er en profesjonell måte å si det på?", "Як сказати це професійно?"],
+      ["Hva kan gjesten føle hvis du bare sier \u201cjeg vet ikke\u201d?", "Що відчує гість, якщо ти просто скажеш «я не знаю»?"],
+      ["Hvem kan du spørre om hjelp?", "Кого ти можеш попросити про допомогу?"]
+    ],
+    frame: "Jeg synes det er greit å si ____, men man bør også ____.",
+    frameUk: "Я вважаю, що можна сказати ____, але також треба ____.",
+    support: ["jeg vet ikke", "jeg skal sjekke", "vent litt", "profesjonell", "hjelp", "kollega"]
+  },
+  {
+    en: "Should staff always smile?",
+    no: "Må ansatte alltid smile til gjestene?",
+    uk: "Чи завжди працівники мають усміхатися гостям?",
+    options: [
+      ["A", "Ja, et smil er en del av service.", "Так, усмішка — частина сервісу."],
+      ["B", "Nei, det viktigste er å være profesjonell.", "Ні, найважливіше — бути професійним."],
+      ["C", "Man må ikke smile hele tiden, men man bør være vennlig.", "Не обов'язково усміхатися постійно, але треба бути привітним."]
+    ],
+    followup: [
+      ["Kan man være høflig uten å smile?", "Чи можна бути ввічливим без усмішки?"],
+      ["Hva betyr kroppsspråk i service?", "Що означає мова тіла в сервісі?"],
+      ["Hva gjør du hvis du har en dårlig dag?", "Що ти робиш, якщо в тебе поганий день?"]
+    ],
+    frame: "Jeg tror at et smil ____.",
+    frameUk: "Я думаю, що усмішка ____.",
+    support: ["smil 😊", "vennlig", "høflig", "kroppsspråk", "profesjonell", "dårlig dag"]
+  },
+  {
+    en: "Should hotels use automatic answers?",
+    no: "Bør hoteller bruke automatiske svar i appen?",
+    uk: "Чи варто готелям використовувати автоматичні відповіді в застосунку?",
+    options: [
+      ["A", "Ja, det sparer tid.", "Так, це економить час."],
+      ["B", "Nei, gjester vil snakke med mennesker.", "Ні, гості хочуть говорити з людьми."],
+      ["C", "Ja, men bare for enkle spørsmål.", "Так, але лише для простих питань."]
+    ],
+    followup: [
+      ["Hvilke spørsmål kan få automatiske svar?", "Які питання можуть мати автоматичні відповіді?"],
+      ["Når trenger gjesten en ekte samtale?", "Коли гостю потрібна справжня розмова?"],
+      ["Hva liker du best selv: app eller person?", "Що тобі подобається більше: застосунок чи людина?"]
+    ],
+    frame: "Automatiske svar passer godt når ____.",
+    frameUk: "Автоматичні відповіді добре підходять, коли ____.",
+    support: ["spare tid", "enkle spørsmål", "app", "menneske", "ekte samtale", "praktisk"]
+  },
+  {
+    en: "What is better: fast service or personal service?",
+    no: "Hva er best: rask service eller personlig service?",
+    uk: "Що краще: швидкий сервіс чи персональний сервіс?",
+    options: [
+      ["A", "Rask service er viktigst.", "Швидкий сервіс найважливіший."],
+      ["B", "Personlig service er viktigst.", "Персональний сервіс найважливіший."],
+      ["C", "Begge deler er viktige.", "Обидва важливі."]
+    ],
+    followup: [
+      ["Når trenger gjesten rask service?", "Коли гостю потрібен швидкий сервіс?"],
+      ["Når trenger gjesten personlig service?", "Коли гостю потрібен персональний сервіс?"],
+      ["Kan service være for rask?", "Чи може сервіс бути надто швидким?"]
+    ],
+    frame: "Jeg foretrekker ____ fordi ____.",
+    frameUk: "Я надаю перевагу ____, тому що ____.",
+    support: ["rask", "personlig", "begge", "tid", "foretrekker", "fordi"]
+  },
+  {
+    en: "Should the employee apologize even if it is not their fault?",
+    no: "Bør ansatte beklage selv om det ikke er deres feil?",
+    uk: "Чи має працівник вибачатися, навіть якщо це не його провина?",
+    options: [
+      ["A", "Ja, fordi de representerer hotellet.", "Так, бо вони представляють готель."],
+      ["B", "Nei, man skal ikke beklage for noe man ikke har gjort.", "Ні, не треба вибачатися за те, чого ти не робив."],
+      ["C", "Man kan beklage situasjonen, ikke ta personlig skyld.", "Можна вибачитися за ситуацію, а не брати особисту провину."]
+    ],
+    followup: [
+      ["Hva er forskjellen på \u201cbeklager\u201d og \u201cdet er min feil\u201d?", "Яка різниця між «вибачте» і «це моя провина»?"],
+      ["Hva kan du si hvis systemet ikke virker?", "Що ти можеш сказати, якщо система не працює?"],
+      ["Hvordan kan du vise forståelse uten å love for mye?", "Як показати розуміння, не обіцяючи забагато?"]
+    ],
+    frame: "Man kan si: \u201cJeg beklager situasjonen\u201d, fordi ____.",
+    frameUk: "Можна сказати: «Я перепрошую за ситуацію», тому що ____.",
+    support: ["jeg beklager", "situasjonen", "min feil", "representere", "forståelse", "hotellet"]
+  },
+  {
+    en: "Should housekeeping talk directly with angry guests?",
+    no: "Bør renholdere snakke direkte med sinte gjester?",
+    uk: "Чи мають прибиральники говорити напряму із сердитими гостями?",
+    options: [
+      ["A", "Ja, hvis problemet gjelder rengjøring.", "Так, якщо проблема стосується прибирання."],
+      ["B", "Nei, resepsjonen bør ta hovedansvaret.", "Ні, рецепція має брати головну відповідальність."],
+      ["C", "Renholderen kan lytte og hjelpe litt, men bør kontakte resepsjonen.", "Прибиральник може вислухати й трохи допомогти, але має зв'язатися з рецепцією."]
+    ],
+    followup: [
+      ["Hva kan renholderen si?", "Що може сказати прибиральник?"],
+      ["Når bør resepsjonen ta over?", "Коли рецепція має взяти на себе?"],
+      ["Hvorfor er samarbeid mellom avdelinger viktig?", "Чому важлива співпраця між відділами?"]
+    ],
+    frame: "Renholderen kan ____, men resepsjonen bør ____.",
+    frameUk: "Прибиральник може ____, але рецепція має ____.",
+    support: ["renholder", "resepsjon", "lytte", "hjelpe", "samarbeid", "kontakte"]
+  },
+  {
+    en: "Should we always follow hotel rules?",
+    no: "Må vi alltid følge hotellets regler?",
+    uk: "Чи завжди ми маємо дотримуватися правил готелю?",
+    options: [
+      ["A", "Ja, regler er regler.", "Так, правила є правила."],
+      ["B", "Nei, god service betyr å være fleksibel.", "Ні, хороший сервіс означає бути гнучким."],
+      ["C", "Vi må følge regler, men kan finne gode løsninger innenfor reglene.", "Ми маємо дотримуватися правил, але можемо знаходити рішення в межах правил."]
+    ],
+    followup: [
+      ["Hvilke regler kan ikke brytes?", "Які правила не можна порушувати?"],
+      ["Når kan man være fleksibel?", "Коли можна бути гнучким?"],
+      ["Hvem bestemmer hvis du er usikker?", "Хто вирішує, якщо ти не впевнений?"]
+    ],
+    frame: "Jeg mener at regler er viktige, men ____.",
+    frameUk: "Я вважаю, що правила важливі, але ____.",
+    support: ["regler", "fleksibel", "løsning", "viktig", "men", "leder"]
+  }
+];
+
+const spicy = [
+  ["Er dårlig service alltid den ansattes feil?", "Чи завжди поганий сервіс — провина працівника?"],
+  ["Bør gjester få kompensasjon hver gang de klager?", "Чи мають гості отримувати компенсацію щоразу, коли скаржаться?"],
+  ["Er det bedre å være ærlig eller å være positiv med gjesten?", "Що краще: бути чесним чи позитивним з гостем?"],
+  ["Bør ansatte si nei til en gjest hvis gjesten ber om noe urimelig?", "Чи має працівник відмовити гостю, якщо той просить щось нерозумне?"],
+  ["Hva er vanskeligst: en sint gjest, en stresset kollega eller en uklar beskjed fra lederen?", "Що найскладніше: сердитий гість, знервований колега чи нечітке вказівка від керівника?"]
+];
+
+const phrases = [
+  ["Jeg er enig.", "I agree."],
+  ["Jeg er ikke enig.", "I disagree."],
+  ["Jeg er litt enig.", "I partly agree."],
+  ["Det kommer an på situasjonen.", "It depends on the situation."],
+  ["Jeg forstår hva du mener, men ...", "I understand what you mean, but ..."],
+  ["For meg er det viktig at ...", "For me, it is important that ..."],
+  ["På min arbeidsplass ...", "At my workplace ..."],
+  ["I mitt land er det vanlig å ...", "In my country it is common to ..."],
+  ["Jeg har opplevd at ...", "I have experienced that ..."]
+];
+
+const track = document.getElementById('track');
+
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// Build question slides
+questions.forEach((q, i) => {
+  const opts = q.options.map(([l, no, uk]) => `
+    <button class="option" data-letter="${l}">
+      <span class="opt-letter">${l}</span>
+      <span class="opt-text">
+        <span class="opt-no">${esc(no)}</span>
+        <span class="opt-uk">${esc(uk)}</span>
+      </span>
+    </button>`).join('');
+
+  const fu = q.followup.map(([no, uk]) => `
+    <li>${esc(no)}<span class="uk">${esc(uk)}</span></li>`).join('');
+
+  const chips = q.support.map(w => `<span class="chip">${esc(w)}</span>`).join('');
+
+  const slide = document.createElement('div');
+  slide.className = 'slide';
+  slide.innerHTML = `
+    <div class="card">
+      <div class="card-top">
+        <div class="q-num">Spørsmål ${i+1}</div>
+        <div class="q-en">${esc(q.en)}</div>
+        <div class="q-no">${esc(q.no)}</div>
+        <div class="q-uk">${esc(q.uk)}</div>
+      </div>
+      <div class="card-body">
+        <div class="options">${opts}</div>
+
+        <div class="followup">
+          <h3>🗣️ Snakk videre<span class="hd-uk"> · Поговоримо далі</span></h3>
+          <ul>${fu}</ul>
+        </div>
+
+        <div class="sentence">
+          <div class="label">Nyttig setning<span class="hd-uk"> · Корисна фраза</span></div>
+          <div class="frame">${esc(q.frame)}</div>
+          <div class="frame-uk">${esc(q.frameUk)}</div>
+        </div>
+
+        <div class="support">
+          <h3>🟡 Hjelpeord<span class="hd-uk"> · Слова-помічники</span> (A1–A2)</h3>
+          <div class="chips">${chips}</div>
+          <div class="help-line">Bruk ett eller to ord og lag en kort setning.
+            <span class="help-uk">Використай одне-два слова й склади коротке речення.</span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  track.appendChild(slide);
+});
+
+// Mini-debate slide
+const debate = document.createElement('div');
+debate.className = 'slide';
+debate.innerHTML = `
+  <div class="card">
+    <div class="card-top">
+      <div class="q-num">Spillformat</div>
+      <div class="q-no">Mini-debatt: Velg et hjørne</div>
+      <div class="q-uk">Міні-дебати: обери свій кут</div>
+    </div>
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-block">
+          <h4>Slik gjør dere det</h4>
+          <p style="font-size:15px;line-height:1.4">Læreren leser ett spørsmål. Hver elev går til et hjørne i rommet:</p>
+          <div class="corners">
+            <div class="corner">A</div>
+            <div class="corner">B</div>
+            <div class="corner">C</div>
+            <div class="corner">D</div>
+          </div>
+        </div>
+        <div class="info-block steps">
+          <h4>Snakk i grupper</h4>
+          <ol>
+            <li><b>Jeg valgte A/B/C fordi ...</b><br><span style="color:var(--uk-blue);font-size:13px" class="dbg">Я обрав A/B/C, тому що ...</span></li>
+            <li><b>Jeg er enig med deg fordi ...</b><br><span style="color:var(--uk-blue);font-size:13px" class="dbg">Я згоден з тобою, тому що ...</span></li>
+            <li><b>Jeg er ikke helt enig, fordi ...</b><br><span style="color:var(--uk-blue);font-size:13px" class="dbg">Я не зовсім згоден, тому що ...</span></li>
+            <li><b>Jeg forstår, men jeg mener at ...</b><br><span style="color:var(--uk-blue);font-size:13px" class="dbg">Я розумію, але я вважаю, що ...</span></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>`;
+track.appendChild(debate);
+
+// Useful phrases slide
+const phraseRows = phrases.map(([no, en]) => `<tr><td>${esc(no)}</td><td>${esc(en)}</td></tr>`).join('');
+const phraseSlide = document.createElement('div');
+phraseSlide.className = 'slide';
+phraseSlide.innerHTML = `
+  <div class="card">
+    <div class="card-top">
+      <div class="q-num">Verktøykasse</div>
+      <div class="q-no">Nyttige diskusjonsfraser</div>
+      <div class="q-uk">Корисні фрази для дискусії</div>
+    </div>
+    <div class="card-body">
+      <table class="phrases">
+        <thead><tr><th>Norsk</th><th>English</th></tr></thead>
+        <tbody>${phraseRows}</tbody>
+      </table>
+    </div>
+  </div>`;
+track.appendChild(phraseSlide);
+
+// Spicy slide
+const spicyItems = spicy.map(([no, uk], i) => `
+  <div class="spicy-item">
+    <span class="n">${i+1}</span>
+    <span>${esc(no)}<span class="opt-uk" style="font-weight:500;color:var(--uk-blue)">${esc(uk)}</span></span>
+  </div>`).join('');
+const spicySlide = document.createElement('div');
+spicySlide.className = 'slide';
+spicySlide.innerHTML = `
+  <div class="card">
+    <div class="card-top" style="background:linear-gradient(135deg,#E8920C,#C26A00)">
+      <div class="q-num">Bonus</div>
+      <div class="q-no">«Spicy but safe» 🌶️</div>
+      <div class="q-uk">«Гостро, але безпечно» — складніші питання</div>
+    </div>
+    <div class="card-body">
+      <div class="spicy-list">${spicyItems}</div>
+    </div>
+  </div>`;
+track.appendChild(spicySlide);
+
+// ---------- Navigation logic ----------
+const slides = Array.from(track.children);
+const total = slides.length;
+document.getElementById('totNum').textContent = total;
+
+const progress = document.getElementById('progress');
+slides.forEach((_, i) => {
+  const pip = document.createElement('div');
+  pip.className = 'pip' + (i === 0 ? ' active' : '');
+  pip.addEventListener('click', () => goTo(i));
+  progress.appendChild(pip);
+});
+const pips = Array.from(progress.children);
+
+let current = 0;
+function goTo(i){
+  current = Math.max(0, Math.min(total - 1, i));
+  slides[current].scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
+  update();
+}
+function update(){
+  document.getElementById('curNum').textContent = current + 1;
+  document.getElementById('prevBtn').disabled = current === 0;
+  const next = document.getElementById('nextBtn');
+  next.disabled = current === total - 1;
+  pips.forEach((p, i) => {
+    p.classList.toggle('active', i === current);
+    p.classList.toggle('seen', i < current);
+  });
+}
+
+document.getElementById('prevBtn').addEventListener('click', () => goTo(current - 1));
+document.getElementById('nextBtn').addEventListener('click', () => goTo(current + 1));
+
+// Sync current with manual scroll/swipe
+let scrollTimer;
+track.addEventListener('scroll', () => {
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    const idx = Math.round(track.scrollLeft / track.clientWidth);
+    if (idx !== current) { current = idx; update(); }
+  }, 80);
+});
+
+// Keyboard arrows
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') goTo(current + 1);
+  if (e.key === 'ArrowLeft') goTo(current - 1);
+});
+
+// Option selection (one per card)
+track.addEventListener('click', e => {
+  const opt = e.target.closest('.option');
+  if (!opt) return;
+  const card = opt.closest('.options');
+  card.querySelectorAll('.option').forEach(o => o.classList.remove('picked'));
+  opt.classList.add('picked');
+});
+
+// Toggles
+const ukToggle = document.getElementById('ukToggle');
+ukToggle.addEventListener('click', () => {
+  const on = document.body.classList.toggle('show-uk');
+  ukToggle.classList.toggle('on', on);
+  ukToggle.setAttribute('aria-pressed', on);
+});
+const supportToggle = document.getElementById('supportToggle');
+supportToggle.addEventListener('click', () => {
+  const on = document.body.classList.toggle('show-support');
+  supportToggle.classList.toggle('on', on);
+  supportToggle.setAttribute('aria-pressed', on);
+});
+
+// Sync debate UK lines with toggle
+function syncDebate(){
+  document.querySelectorAll('.dbg').forEach(el => {
+    el.style.display = document.body.classList.contains('show-uk') ? '' : 'none';
+  });
+}
+ukToggle.addEventListener('click', syncDebate);
+syncDebate();
+
+update();
+</script>
+</body>
+</html>
